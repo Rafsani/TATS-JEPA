@@ -1,0 +1,19 @@
+=====================================================================
+Loaded: mamba 2.9.0
+
+Usage example:
+$ mamba create -n myenv -c conda-forge python=3 <package_name>
+$ source activate myenv
+
+Only run "pip install" after activating an environment.
+Running pip without activating an environment is known to cause issues.
+
+To list available environments:
+$ mamba info --envs
+
+More info: docs.rc.asu.edu/python
+
+
+=====================================================================
+     
+[2026-10-29T16:43:15.801] error: *** JOB 66764306 ON scg011 CANCELLED AT 2026-10-29T16:43:15 DUE to SIGNAL Terminated ***

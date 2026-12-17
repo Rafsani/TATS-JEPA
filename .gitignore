@@ -22,3 +22,12 @@ jepa/Jepa-logs-ppo-e34/
 jepa/eval-cls/
 viz_pydeps/
 presentation/
+analysis/
+jepa/Jepa-logs-grpo-snap/
+jepa/eval-cls-fs4/
+pretrained/
+v-jepa2.1/vjepa2/eval-cls/
+v-jepa2.1/vjepa2/eval-cls-fs4/
+v21_pydeps/
+v-jepa2.1/vjepa2/logs-iugc/
+
