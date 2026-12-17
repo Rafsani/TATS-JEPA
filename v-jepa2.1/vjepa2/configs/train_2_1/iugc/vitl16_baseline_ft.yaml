@@ -1,0 +1,148 @@
+# Continued pretraining of the released V-JEPA 2.1 ViT-L (vjepa2_1_vitl_dist_vitG_384.pt)
+# on IUGC ultrasound video, with the stock multi-block masks (baseline for vitl16_ppo_ft.yaml).
+# The encoder and EMA target start from the released encoder; the predictor
+# (and PPO policy) start from scratch. Data, masks and model match
+# vitl16_baseline.yaml; the optimisation is a short, low-lr continuation.
+app: vjepa_2_1_ppo
+nodes: 1
+tasks_per_node: 1
+folder: /scratch/frafsani/V-Jepa/v-jepa2.1/vjepa2/logs-iugc/vitl16-baseline-ft
+data:
+  dataset_type: VideoDataset
+  datasets:
+  - /scratch/frafsani/V-Jepa/v-jepa2.1/vjepa2/iugc/train_paths.csv   # iugc/prepare_train_csv.py
+  datasets_weights:
+  - 1.0
+  batch_size: 24
+  crop_size: 224                  # 8 x 14 x 14 = 1568 tokens, as in jepa/
+  patch_size: 16
+  dataset_fpcs:
+  - 16
+  tubelet_size: 2
+  fps: null
+  frame_step: 4                   # jepa/ sampling_rate: 4
+  num_workers: 12
+  pin_mem: true
+data_aug:
+  auto_augment: false
+  motion_shift: false
+  random_resize_aspect_ratio:
+  - 0.75
+  - 1.35
+  random_resize_scale:
+  - 0.3
+  - 1.0
+  reprob: 0.0
+loss:
+  loss_exp: 1.0
+  predict_all: true
+  shift_by_n: 0
+  weight_distance_loss: true
+  offset_context_loss: false
+rl_mask:
+  enabled: false                  # stock V-JEPA 2.1 multi-block masking (baseline)
+  algo: ppo
+  ppo:                            # same values as jepa/configs/pretrain/vitl16_ppo.yaml
+    mask_ratio: 0.9               # fraction of tokens that become prediction targets
+    warmup_epochs: 10             # random masking, no policy updates
+    embed_dim: 384
+    traj_attn: true
+    num_traj_attn_blocks: 1
+    num_heads: 8
+    mlp_ratio: 4.0
+    qkv_bias: false
+    drop_rate: 0.0
+    traj_approx: orthoformer
+    num_landmarks: 128
+    softmax_temp: 1.0
+    update_every: 1
+    ppo_epochs: 1
+    minibatch_size: null
+    clip_eps: 0.2
+    dual_clip: 3.0
+    target_kl: 0.05
+    explore_eps: 0.05
+    entropy_warn: 2.0
+    policy_coef: 1.0
+    value_coef: 0.5
+    entropy_coef: 0.01
+    normalize_advantage: true
+    reward_scale: 1.0
+    clip_grad: 1.0
+    lr: 0.0001
+    weight_decay: 0.0
+    buffer_on_cpu: false
+mask:
+- aspect_ratio:
+  - 0.75
+  - 1.5
+  full_complement: false
+  max_keep: null
+  max_temporal_keep: 1.0
+  num_blocks: 8
+  spatial_scale:
+  - 0.15
+  - 0.15
+  temporal_scale:
+  - 1.0
+  - 1.0
+- aspect_ratio:
+  - 0.75
+  - 1.5
+  full_complement: false
+  max_keep: null
+  max_temporal_keep: 1.0
+  num_blocks: 2
+  spatial_scale:
+  - 0.7
+  - 0.7
+  temporal_scale:
+  - 1.0
+  - 1.0
+meta:
+  dtype: bfloat16
+  eval_freq: 100
+  load_checkpoint: true           # resume from <folder>/latest.pth.tar (fresh start if it does not exist)
+  read_checkpoint: null
+  save_every_freq: 25
+  pretrained_checkpoint: /scratch/frafsani/V-Jepa/pretrained/vjepa2_1_vitl_dist_vitG_384.pt
+  pretrained_key: ema_encoder         # the released encoder weights
+  rank_log_freq: 100                  # log the effective rank of the target features
+  seed: 234
+  use_sdpa: true
+model:
+  has_cls_first: false
+  img_temporal_dim_size: null     # video only, no image data
+  interpolate_rope: true
+  is_causal: false
+  lambda_progressive: true
+  lambda_value_img: 0.5
+  lambda_value_vid: 0.5
+  modality_embedding: true
+  model_name: vit_large
+  n_registers: 0
+  n_registers_predictor: 0
+  normalize_predictor: false
+  pred_depth: 24
+  pred_embed_dim: 384
+  pred_is_causal: false
+  pred_num_heads: 12
+  uniform_power: true
+  use_activation_checkpointing: true
+  use_mask_tokens: true
+  use_rope: true
+  zero_init_mask_tokens: true
+optimization:                     # short, low-lr continuation of the released model
+  ipe: 300
+  ipe_scale: 1.25
+  epochs: 100
+  warmup: 10
+  encoder_freeze_epochs: 5        # encoder (and EMA target) fixed while the new predictor warms up
+  start_lr: 1.0e-05
+  lr: 0.0001
+  final_lr: 1.0e-06
+  weight_decay: 0.04
+  final_weight_decay: 0.04
+  ema:                            # V-JEPA 2.1 value
+  - 0.99925
+  - 0.99925

@@ -1,0 +1,145 @@
+# V-JEPA 2.1 ViT-L/16 pretraining on IUGC ultrasound video with the TATS
+# trajectory-attention PPO mask policy (src/masks/tats_ppo.py, ported from
+# jepa/). Data, clip sampling, crop, epochs and the lr / wd / ema schedules
+# match jepa/configs/pretrain/vitl16_ppo.yaml so the runs can be compared;
+# model and loss are V-JEPA 2.1 (RoPE, 24-layer predictor, 4-level
+# hierarchical targets, distance-weighted context loss).
+app: vjepa_2_1_ppo
+nodes: 1
+tasks_per_node: 1
+folder: /scratch/frafsani/V-Jepa/v-jepa2.1/vjepa2/logs-iugc/vitl16-ppo
+data:
+  dataset_type: VideoDataset
+  datasets:
+  - /scratch/frafsani/V-Jepa/v-jepa2.1/vjepa2/iugc/train_paths.csv   # iugc/prepare_train_csv.py
+  datasets_weights:
+  - 1.0
+  batch_size: 24
+  crop_size: 224                  # 8 x 14 x 14 = 1568 tokens, as in jepa/
+  patch_size: 16
+  dataset_fpcs:
+  - 16
+  tubelet_size: 2
+  fps: null
+  frame_step: 4                   # jepa/ sampling_rate: 4
+  num_workers: 12
+  pin_mem: true
+data_aug:
+  auto_augment: false
+  motion_shift: false
+  random_resize_aspect_ratio:
+  - 0.75
+  - 1.35
+  random_resize_scale:
+  - 0.3
+  - 1.0
+  reprob: 0.0
+loss:
+  loss_exp: 1.0
+  predict_all: true
+  shift_by_n: 0
+  weight_distance_loss: true
+  offset_context_loss: false
+rl_mask:
+  enabled: true
+  algo: ppo
+  ppo:                            # same values as jepa/configs/pretrain/vitl16_ppo.yaml
+    mask_ratio: 0.9               # fraction of tokens that become prediction targets
+    warmup_epochs: 10             # random masking, no policy updates
+    embed_dim: 384
+    traj_attn: true
+    num_traj_attn_blocks: 1
+    num_heads: 8
+    mlp_ratio: 4.0
+    qkv_bias: false
+    drop_rate: 0.0
+    traj_approx: orthoformer
+    num_landmarks: 128
+    softmax_temp: 1.0
+    update_every: 1
+    ppo_epochs: 1
+    minibatch_size: null
+    clip_eps: 0.2
+    dual_clip: 3.0
+    target_kl: 0.05
+    explore_eps: 0.05
+    entropy_warn: 2.0
+    policy_coef: 1.0
+    value_coef: 0.5
+    entropy_coef: 0.01
+    normalize_advantage: true
+    reward_scale: 1.0
+    clip_grad: 1.0
+    lr: 0.0001
+    weight_decay: 0.0
+    buffer_on_cpu: false
+mask:                             # only used by the dataloader collator; the policy replaces these masks
+- aspect_ratio:
+  - 0.75
+  - 1.5
+  full_complement: false
+  max_keep: null
+  max_temporal_keep: 1.0
+  num_blocks: 8
+  spatial_scale:
+  - 0.15
+  - 0.15
+  temporal_scale:
+  - 1.0
+  - 1.0
+- aspect_ratio:
+  - 0.75
+  - 1.5
+  full_complement: false
+  max_keep: null
+  max_temporal_keep: 1.0
+  num_blocks: 2
+  spatial_scale:
+  - 0.7
+  - 0.7
+  temporal_scale:
+  - 1.0
+  - 1.0
+meta:
+  dtype: bfloat16
+  eval_freq: 100
+  load_checkpoint: true           # resume from <folder>/latest.pth.tar (fresh start if it does not exist)
+  read_checkpoint: null
+  save_every_freq: 50
+  seed: 234
+  use_sdpa: true
+model:
+  has_cls_first: false
+  img_temporal_dim_size: null     # video only, no image data
+  interpolate_rope: true
+  is_causal: false
+  lambda_progressive: true
+  lambda_value_img: 0.5
+  lambda_value_vid: 0.5
+  modality_embedding: true
+  model_name: vit_large
+  n_registers: 0
+  n_registers_predictor: 0
+  normalize_predictor: false
+  pred_depth: 24
+  pred_embed_dim: 384
+  pred_is_causal: false
+  pred_num_heads: 12
+  uniform_power: true
+  use_activation_checkpointing: true
+  use_mask_tokens: true
+  use_rope: true
+  zero_init_mask_tokens: true
+optimization:                     # schedules from jepa/configs/pretrain/vitl16_ppo.yaml
+  ipe: 300
+  ipe_scale: 1.25
+  epochs: 300
+  warmup: 40
+  start_lr: 0.0002
+  lr: 0.000625
+  final_lr: 1.0e-06
+  weight_decay: 0.04
+  final_weight_decay: 0.4
+  ema:
+  - 0.998
+  - 1.0
